@@ -123,7 +123,7 @@ local filterFunctions = {
 	--returns a table containing only non duplicated values
 	["NonDuplicated"] = function(tbl, value, SearchParam: SearchParams): {}
 		local newT = CopyToTable(tbl, {})
-
+		
 		if value then
 			local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
 			if not copies or (copies and GetLength(copies) < 1) then return tbl end
@@ -219,7 +219,7 @@ end
 --Returns true if the table is a dictionary, and false if it is an array
 function Utils.IsDictionary(tbl: {}): boolean
 	local foundKey = false
-	local length = GetLength(tbl)
+	local length = GetLength(	tbl)
 
 	for index, _ in tbl do
 		if isKey(index, length) then
@@ -244,11 +244,6 @@ function Utils.FindValueInTables(tableA: {}, tableB: {}, value: any): (number | 
 
 	if typeof(tableA) ~= "table" or typeof(tableB) ~= "table" then
 		warn(`expected table for TableA and TableB but got {typeof(tableA)} for TableA and {typeof(tableB)} for TableB`)  
-		return false, false
-	end
-
-	if GetLength(tableA) < 1 or GetLength(tableB) < 1 then
-		warn(`Cannot search value in arrays if they dont have atleast 1 item: A/B {GetLength(tableA)}, {GetLength(tableB)}`)
 		return false, false
 	end
 
@@ -335,7 +330,7 @@ function Utils.GetDuplicatedValue(tbl: {}, value: any, SearchParam: SearchParams
 		if SearchParam == "KeysOnly" and not isKey(index, length) then continue end
 		if SearchParam == "IndexesOnly" and isKey(index, length) then continue end
 
-		if item == VisualizationModeService then
+		if item == value then
 			if not table.find(originalItems, item) then
 				table.insert(originalItems, item)
 			else
@@ -471,22 +466,22 @@ function Utils.ResetArray(array: {}, value: any, startPoint: number, endPoint: n
 		warn(errorMessages[0])
 		return changedValues
 	end
-
-	if (startPoint > #array) or (startPoint < #array) then
-		warn(`not enough indexes to start from because startPoint is smaller or greater than the elements inside of the array: Sp = {startPoint} \n lenght of the array = {#array}`)
-		return changedValues
+	
+	if not endPoint then
+		endPoint = GetLength(array)
 	end
 
-	if (endPoint > #array) or (endPoint < #array)  or (endPoint < startPoint) then
-		warn(`endPoint is greater or smaller than the elements inside of the array, or, endPoint is smaller than the startPoint: ep = {endPoint} \n sp = {startPoint} \n lenght of the array = {#array}`)
-
-		return changedValues
-	end
-
-	for index, item in array do
-		if (index < startPoint) or (index > endPoint) then continue end
-		item = value
-		changedValues += 1
+	if startPoint then 
+		for index, item in array do
+			if (index < startPoint) or (index > endPoint) then continue end
+			item = value
+			changedValues += 1
+		end
+	else
+		for index, item in array do
+			if (index > endPoint) then continue end
+			item = value
+			changedValues += 1
 	end
 
 	return changedValues
