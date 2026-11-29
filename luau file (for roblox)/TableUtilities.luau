@@ -1,4 +1,3 @@
-local VisualizationModeService = game:GetService("VisualizationModeService")
 local Utils = {}
 
 const errorMessages = {
@@ -19,7 +18,7 @@ export type Dictionary = {[string]: any}
 ]]
 
 export type FilterType = "Exclude" | "Include" | "KeysOnly" | "IndexesOnly" | "Duplicated" | "NonDuplicated"
-export type SearchParams = "KeysOnly" | "IndexesOnly"
+export type SearchParams = "KeysOnly" | "IndexesOnly" | nil
 
 -->
 
@@ -58,7 +57,7 @@ function CopyToTable(tableA:{}, tableB:{}): {}?
 	return tableB
 end
 
-
+--functions used by Utils.Filter
 local filterFunctions = {
 
 	["Exclude"] = function(tbl, value): {}
@@ -176,7 +175,7 @@ function Utils.Remove(tbl: {}, index: number | string)
 		end
 
 	else
-		table.remove(tbl, index)
+		table.remove(tbl, tonumber(index))
 	end
 end
 
@@ -482,11 +481,10 @@ function Utils.ResetArray(array: {}, value: any, startPoint: number, endPoint: n
 			if (index > endPoint) then continue end
 			item = value
 			changedValues += 1
+		end	
 	end
-
 	return changedValues
 end
-
 --======================================//Dictionary stuff\\======================================================================================
 
 	--[[Looks for keys with duplicated values inside the provided dictionary and place them inside of two dictionaries, one having
