@@ -95,16 +95,16 @@ local filterFunctions = {
 	--returns a table containing only non duplicated values
 	["NonDuplicated"] = function(tbl, value, SearchParam: SearchParams): {}
 		local newT = CopyToTable(tbl, {})
-		
-			local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
-			if not copies or (copies and GetLength(copies) < 1) then return tbl end
 
-			for i, v in copies do
-				local pos = Utils.Find(newT, v)
-				if pos then
-					Utils.Remove(newT, pos)
-				end
-			end	
+		local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
+		if not copies or (copies and GetLength(copies) < 1) then return tbl end
+
+		for i, v in copies do
+			local pos = Utils.Find(newT, v)
+			if pos then
+				Utils.Remove(newT, pos)
+			end
+		end	
 
 		return newT
 	end,
@@ -191,18 +191,15 @@ function Utils.IsDictionary(tbl: {}): boolean
 end
 
 
---[[This is literally the same thing as doing "if table.find(arr1, value) and table.find(arr2, value)" but it works
-for both arrays and dictionaries, and it is more simplified i think.
-Returns both the index A and B if the item is found in both tables;
-Returns false if the item is not found in both arrays;]]
-function Utils.FindValueInTables(tableA: {}, tableB: {}, value: any): (number | false, number | false)
+--[[table.find but you can see if the value is found in both tableA and tableB. Works with arrays and dictionaries]]
+function Utils.FindInTables(tableA: {}, tableB: {}, value: any, SearchParam: SearchParams): (number | string | false, number | string | false)
 	if not tableA or not tableB then 
 		warn("missing tables") 
 		return false, false
 	end
 
-	local itemInTabA = Utils.Find(tableA, value)
-	local itemInTabB = Utils.Find(tableB, value)
+	local itemInTabA = Utils.Find(tableA, value, SearchParam)
+	local itemInTabB = Utils.Find(tableB, value, SearchParam)
 
 	if itemInTabA  and itemInTabB then
 		return itemInTabA, itemInTabB
@@ -246,8 +243,8 @@ function Utils.GetLowest(tbl: {}):number
 	return math.min(table.unpack(newT or {0})) 
 end
 
---[[Returns a table containing duplicates of the provided value inside of a table. 
-If the provided value is nil it returns a table containing everu duplicated value in the table]]
+--[[Returns a table containing copies of the provided value inside of a table. 
+If the provided value is nil it returns a table containing every duplicated value in the table]]
 function Utils.GetDuplicatedValue(tbl: {}, value: any, SearchParam: SearchParams)
 	local dupes = {}
 	local originalItems = {}
@@ -284,7 +281,7 @@ function Utils.GetDuplicatedValue(tbl: {}, value: any, SearchParam: SearchParams
 end
 
 
---Combines two tables into one new table that gets returned.
+--Combines the provided tables into one new table.
 function Utils.Merge(tableA, tableB, ignore: {number | string}): {}
 	local newTable = {}
 	local lengthA = GetLength(tableA)
@@ -315,7 +312,7 @@ function Utils.Merge(tableA, tableB, ignore: {number | string}): {}
 end
 
 
---Randomizes the position of every value inside a copy of the provided table. The randomized copy gets returned.
+--Creates a copy of the provided table and randomizes the position of every value inside that table.
 function Utils.Randomize(tbl: {}, seed: number): {}
 	local rng  = Random.new()
 	local newTable = {}
@@ -348,11 +345,11 @@ end
 --[[Converts a table into an array or dictionary depending on the given table type.
 If converting an array to a dictionary, the key will be set to pattern + current index.
 If no pattern is provided, the key will be set to "key" + current index.]]
-function Utils.ConvertTableTo(tbl: {}, TableType: "Array" | "Dictionary", pattern: string): {}
+function Utils.ConvertTo(tbl: {}, TableType: "Array" | "Dictionary", pattern: string): {}
 	local length = GetLength(tbl)
 	local newT = CopyToTable(tbl, {})
 	if not pattern then pattern = "key" end
-	
+
 	if TableType == "Array" then
 		for i, v in tbl do
 			if not isKey(i, length) then continue end
@@ -407,7 +404,7 @@ function Utils.ResetArray(array: {}, value: any, startPoint: number, endPoint: n
 	if Utils.IsDictionary(array) then
 		return changedValues
 	end
-	
+
 	if not endPoint then
 		endPoint = GetLength(array)
 	end
