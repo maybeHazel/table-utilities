@@ -1,21 +1,6 @@
 local Utils = {}
 
-const errorMessages = {
-	[0] = "expected array but got dictionary";
-	[1] = "missing properties";
-	[2] = "expected dictionary but got array instead";
-
-}
-
 --> types
-
-export type Array = {[number]: any}
-export type Dictionary = {[string]: any} 
---[[i thought this would show up like {[string]: value} when you hover over something that has this type but, apparently
-	it only shows "Dictionary" so, i guess there wont be any use for this. I'll leave this here just in case though.
-	You can do MyDict: Utils.Dictionary or, since this isnt used anywhere in the codde you can just delete this if you want to.
-	Same thing goes for the Array type.
-]]
 
 export type FilterType = "Exclude" | "Include" | "KeysOnly" | "IndexesOnly" | "Duplicated" | "NonDuplicated"
 export type SearchParams = "KeysOnly" | "IndexesOnly" | nil
@@ -104,46 +89,21 @@ local filterFunctions = {
 
 	--returns a table containing duplicates values only
 	["Duplicated"] = function(tbl, value, SearchParam: SearchParams): {}
-		local newT = CopyToTable(tbl, {})
-
-		if value ~= nil then
-			local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
-			if not copies or (copies and GetLength(copies) < 1) then return newT end
-
-			newT = copies
-		else
-			local _, copies = Utils.GetDuplicatedValues(newT, SearchParam)
-			newT = copies
-		end	
-
-		return newT
+		return Utils.GetDuplicatedValue(tbl, value, SearchParam)
 	end,
 
 	--returns a table containing only non duplicated values
 	["NonDuplicated"] = function(tbl, value, SearchParam: SearchParams): {}
 		local newT = CopyToTable(tbl, {})
-		
-		if value then
-			local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
-			if not copies or (copies and GetLength(copies) < 1) then return tbl end
 
-			for i, v in copies do
-				local pos = Utils.Find(newT, v)
-				if pos then
-					Utils.Remove(newT, pos)
-				end
-			end	
-		else
-			local copies = Utils.GetDuplicatedValues(tbl, SearchParam)
-			if not copies or (copies and GetLength(copies) < 1) then return tbl end
+		local copies = Utils.GetDuplicatedValue(newT, value, SearchParam)
+		if not copies or (copies and GetLength(copies) < 1) then return tbl end
 
-			for i, v in copies do
-				local pos = Utils.Find(newT, v)
-				if pos then
-					Utils.Remove(newT, pos)
-				end
+		for i, v in copies do
+			local pos = Utils.Find(newT, v)
+			if pos then
+				Utils.Remove(newT, pos)
 			end
-
 		end	
 
 		return newT
@@ -231,23 +191,15 @@ function Utils.IsDictionary(tbl: {}): boolean
 end
 
 
---[[This is literally the same thing as doing "if table.find(arr1, value) and table.find(arr2, value)" but it works
-for both arrays and dictionaries, and it is more simplified i think.
-Returns both the index A and B if the item is found in both tables;
-Returns false if the item is not found in both arrays;]]
-function Utils.FindValueInTables(tableA: {}, tableB: {}, value: any): (number | false, number | false)
+--[[table.find but you can see if the value is found in both tableA and tableB. Works with arrays and dictionaries]]
+function Utils.FindInTables(tableA: {}, tableB: {}, value: any, SearchParam: SearchParams): (number | string | false, number | string | false)
 	if not tableA or not tableB then 
 		warn("missing tables") 
 		return false, false
 	end
 
-	if typeof(tableA) ~= "table" or typeof(tableB) ~= "table" then
-		warn(`expected table for TableA and TableB but got {typeof(tableA)} for TableA and {typeof(tableB)} for TableB`)  
-		return false, false
-	end
-
-	local itemInTabA = Utils.Find(tableA, value)
-	local itemInTabB = Utils.Find(tableB, value)
+	local itemInTabA = Utils.Find(tableA, value, SearchParam)
+	local itemInTabB = Utils.Find(tableB, value, SearchParam)
 
 	if itemInTabA  and itemInTabB then
 		return itemInTabA, itemInTabB
@@ -281,7 +233,6 @@ function Utils.GetHighest(tbl: {}): number
 	return math.max(table.unpack(newT or {0}))
 end
 
-
 --returns the lowest number inside the table. Works with dictionaries, arrays and arrays with keys
 function Utils.GetLowest(tbl: {}):number
 	local newT = {}
@@ -292,48 +243,37 @@ function Utils.GetLowest(tbl: {}):number
 	return math.min(table.unpack(newT or {0})) 
 end
 
-
---[[Searches for indexes with duplicated values inside the provided array and puts them in two tables which are respectively returned,
-the first table being a dictionary having the *duplicated values* as *Keys* and the amount of times that the duplicated value 
-was found as a value, and, an array containing every single duplicated value]]
-function Utils.GetDuplicatedValues(tbl: {}, SearchParam: SearchParams): ({[string]: number}, {})
-	local FilteredTable = {}
-	local numberOfOccurencies = {}
-	local sameItems = {}
-	local length = GetLength(tbl)
-
-	for index, item in tbl do
-		if SearchParam == "KeysOnly" and not isKey(index, length) then continue end
-		if SearchParam == "IndexesOnly" and isKey(index, length) then continue end
-
-		if table.find(FilteredTable, item) then
-			table.insert(sameItems, item)
-			numberOfOccurencies[item] += 1
-		else
-			table.insert(FilteredTable, item)
-			numberOfOccurencies[item] = 1
-		end
-	end
-
-	return numberOfOccurencies, sameItems
-end
-
-
---[[looks for indexes with the same value as the provided value inside the array and places them inside of another array which gets returned]]
+--[[Returns a table containing copies of the provided value inside of a table. 
+If the provided value is nil it returns a table containing every duplicated value in the table]]
 function Utils.GetDuplicatedValue(tbl: {}, value: any, SearchParam: SearchParams)
 	local dupes = {}
 	local originalItems = {}
 	local length = GetLength(tbl)
 
-	for index, item in tbl do
-		if SearchParam == "KeysOnly" and not isKey(index, length) then continue end
-		if SearchParam == "IndexesOnly" and isKey(index, length) then continue end
+	local foundItems = {}
 
-		if item == value then
-			if not table.find(originalItems, item) then
-				table.insert(originalItems, item)
+	if value ~= nil then
+		for index, item in tbl do
+			if SearchParam == "KeysOnly" and not isKey(index, length) then continue end
+			if SearchParam == "IndexesOnly" and isKey(index, length) then continue end
+
+			if item == value then
+				if not table.find(originalItems, item) then
+					table.insert(originalItems, item)
+				else
+					table.insert(dupes, value)
+				end
+			end
+		end
+	else
+		for index, item in tbl do
+			if SearchParam == "KeysOnly" and not isKey(index, length) then continue end
+			if SearchParam == "IndexesOnly" and isKey(index, length) then continue end
+
+			if foundItems[item] then
+				table.insert(dupes, item)
 			else
-				table.insert(dupes, value)
+				foundItems[item] = true
 			end
 		end
 	end
@@ -341,7 +281,7 @@ function Utils.GetDuplicatedValue(tbl: {}, value: any, SearchParam: SearchParams
 end
 
 
---Combines two tables into one new table that gets returned.
+--Combines the provided tables into one new table.
 function Utils.Merge(tableA, tableB, ignore: {number | string}): {}
 	local newTable = {}
 	local lengthA = GetLength(tableA)
@@ -372,7 +312,7 @@ function Utils.Merge(tableA, tableB, ignore: {number | string}): {}
 end
 
 
---Randomizes the position of every value inside a copy of the provided table. The randomized copy gets returned.
+--Creates a copy of the provided table and randomizes the position of every value inside that table.
 function Utils.Randomize(tbl: {}, seed: number): {}
 	local rng  = Random.new()
 	local newTable = {}
@@ -405,9 +345,9 @@ end
 --[[Converts a table into an array or dictionary depending on the given table type.
 If converting an array to a dictionary, the key will be set to pattern + current index.
 If no pattern is provided, the key will be set to "key" + current index.]]
-function Utils.ConvertTableTo(tbl: {}, TableType: "Array" | "Dictionary", pattern: string): {any} | {[string]: any}
-	local newT = CopyToTable(tbl, {})
+function Utils.ConvertTo(tbl: {}, TableType: "Array" | "Dictionary", pattern: string): {}
 	local length = GetLength(tbl)
+	local newT = CopyToTable(tbl, {})
 	if not pattern then pattern = "key" end
 
 	if TableType == "Array" then
@@ -427,11 +367,31 @@ function Utils.ConvertTableTo(tbl: {}, TableType: "Array" | "Dictionary", patter
 	return newT
 end
 
+
+--> BTW i didnt know how to make this so i looked around the devforum and got the function from ttttbs1243 and roblox docs.
+--> Link to the devforum post: https://devforum.roblox.com/t/how-to-clone-a-table-fully/2477873
+--> Link to the roblox docs: https://create.roblox.com/docs/luau/tables#deep-clones 
+
+--[[creates a deep clone of the table.]]
+function Utils.DeepCopy(tbl: {}): {}
+	local copy = {}
+
+	for k,v in tbl do
+		if typeof(v) == "table" then
+			v = Utils.DeepCopy(v)
+		else
+			copy[k] = v
+		end
+	end
+
+	return copy
+end
+
 --========================================//Array stuff\\======================================================================================
 
 --Even though this is supossed to be used with arrays only, it also works with dictionaries.
 function Utils.ReplaceIndexes(array: {any}, indexes: {[string]: any}, insertNonExistingIndexes: boolean): {}
-	if not array or not indexes then return warn(errorMessages[1]) end
+	if not array or not indexes then return {} end
 
 	local newT = CopyToTable(array, {})
 
@@ -462,10 +422,9 @@ function Utils.ResetArray(array: {}, value: any, startPoint: number, endPoint: n
 	if value == nil then value = 0 end
 
 	if Utils.IsDictionary(array) then
-		warn(errorMessages[0])
 		return changedValues
 	end
-	
+
 	if not endPoint then
 		endPoint = GetLength(array)
 	end
@@ -487,66 +446,16 @@ function Utils.ResetArray(array: {}, value: any, startPoint: number, endPoint: n
 end
 --======================================//Dictionary stuff\\======================================================================================
 
-	--[[Looks for keys with duplicated values inside the provided dictionary and place them inside of two dictionaries, one having
-	the amount of occurencies of the duplicated value and the second one is too complicated to explain so heres the structure:
-
-	    sameOccurencies = {
-	        ["value1"] = {
-	            ["key1"] = number,
-	            ["key2"] = number,
-	            ...continue
-	        },
-
-	        ["value2"] = {
-	            ["key1"] = number
-	            ...continue
-	        }
-	    }
-	]]
-function Utils.GetDuplicatedValuesInDictionary(dictionary: {[string]: any}, keysOnly: boolean): ({[any]: number}, {[any]: {[string]: number}})
-	if typeof(dictionary) ~= "table" then
-		warn(`expected table but got {typeof(dictionary)}`)
-		return
-	end
-
-	local totalOccurencies = {}
-	local sameOccurencies = {}
-	local keysByValue = {}
-	local duplicatedTotals = {}
-
-	for key, value in dictionary do
-		if keysOnly and not isKey(key, GetLength(dictionary)) then continue end
-
-		totalOccurencies[value] = (totalOccurencies[value] or 0) + 1
-
-		if not keysByValue[value] then
-			keysByValue[value] = {}
-		end
-		keysByValue[value][key] = 1
-	end
-
-	for value, count in totalOccurencies do
-		if count > 1 then
-			duplicatedTotals[value] = count
-			sameOccurencies[value] = keysByValue[value]
-		end
-	end
-
-	return duplicatedTotals, sameOccurencies
-end
-
-
 --Looks for an key that's the same as the provided key and returns it.
-function Utils.FindKey(dictionary: {[string]: any}, key: string): string | false
+function Utils.FindKey(dictionary: {[string]: any}, key: string): boolean
 	if not dictionary or not key then return false end
 	if not Utils.IsDictionary(dictionary) then 
-		warn(errorMessages[2])
 		return false 
 	end
 
 	for _key, _ in dictionary do
 		if _key == key then 
-			return key
+			return true
 		end
 	end
 
