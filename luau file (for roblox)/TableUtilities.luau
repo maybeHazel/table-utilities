@@ -367,6 +367,26 @@ function Utils.ConvertTo(tbl: {}, TableType: "Array" | "Dictionary", pattern: st
 	return newT
 end
 
+
+--> BTW i didnt know how to make this so i looked around the devforum and got the function from ttttbs1243 and roblox docs.
+--> Link to the devforum post: https://devforum.roblox.com/t/how-to-clone-a-table-fully/2477873
+--> Link to the roblox docs: https://create.roblox.com/docs/luau/tables#deep-clones 
+
+--[[creates a deep clone of the table.]]
+function Utils.DeepCopy(tbl: {}): {}
+	local copy = {}
+
+	for k,v in tbl do
+		if typeof(v) == "table" then
+			v = Utils.DeepCopy(v)
+		else
+			copy[k] = v
+		end
+	end
+
+	return copy
+end
+
 --========================================//Array stuff\\======================================================================================
 
 --Even though this is supossed to be used with arrays only, it also works with dictionaries.
